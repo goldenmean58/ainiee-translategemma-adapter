@@ -32,6 +32,9 @@ Start vLLM separately, then run:
 uv run ainiee-translategemma-adapter --host 127.0.0.1 --port 8080
 ```
 
+On startup, the adapter pings the upstream server at `UPSTREAM_BASE_URL/models`.
+If the upstream TranslateGemma server is unavailable, the adapter startup fails.
+
 Or:
 
 ```powershell

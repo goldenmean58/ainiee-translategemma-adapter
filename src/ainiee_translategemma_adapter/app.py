@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
@@ -17,7 +18,17 @@ logger = logging.getLogger("uvicorn.error")
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     resolved_settings = settings or Settings()
-    app = FastAPI(title="AiNiee TranslateGemma Adapter", version="0.1.0")
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        await _ping_upstream_server(resolved_settings)
+        yield
+
+    app = FastAPI(
+        title="AiNiee TranslateGemma Adapter",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
     app.state.settings = resolved_settings
 
     @app.get("/health")
@@ -62,6 +73,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     return app
+
+
+async def _ping_upstream_server(settings: Settings) -> None:
+    try:
+        async with httpx.AsyncClient(timeout=settings.request_timeout_seconds) as client:
+            response = await client.get(settings.upstream_models_url)
+            response.raise_for_status()
+    except httpx.HTTPError as exc:
+        message = f"Upstream TranslateGemma server unavailable: {exc}"
+        logger.error(message)
+        raise RuntimeError(message) from exc
+
+    logger.info("upstream_ping_ok url=%s", settings.upstream_models_url)
 
 
 def _build_upstream_body(body: dict[str, Any], settings: Settings) -> dict[str, Any]:

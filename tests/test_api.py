@@ -39,6 +39,41 @@ def test_module_exports_asgi_app_for_uvicorn() -> None:
 
 
 @respx.mock
+def test_app_startup_pings_upstream_models_endpoint() -> None:
+    settings = Settings(
+        upstream_base_url="http://upstream.test/v1",
+        upstream_model="translategemma-test",
+        request_timeout_seconds=5,
+        language_map_json="{}",
+    )
+    route = respx.get("http://upstream.test/v1/models").mock(
+        return_value=httpx.Response(200, json={"data": []})
+    )
+
+    with TestClient(create_app(settings)):
+        pass
+
+    assert route.called
+
+
+@respx.mock
+def test_app_startup_fails_when_upstream_ping_fails() -> None:
+    settings = Settings(
+        upstream_base_url="http://upstream.test/v1",
+        upstream_model="translategemma-test",
+        request_timeout_seconds=5,
+        language_map_json="{}",
+    )
+    respx.get("http://upstream.test/v1/models").mock(
+        return_value=httpx.Response(503, json={"error": "unavailable"})
+    )
+
+    with pytest.raises(RuntimeError, match="Upstream TranslateGemma server unavailable"):
+        with TestClient(create_app(settings)):
+            pass
+
+
+@respx.mock
 def test_chat_completions_rewrites_prompt_and_forwards_request() -> None:
     client = make_client()
     route = respx.post("http://upstream.test/v1/chat/completions").mock(

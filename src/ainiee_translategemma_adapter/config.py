@@ -19,6 +19,10 @@ class Settings(BaseSettings):
         return f"{self.upstream_base_url.rstrip('/')}/chat/completions"
 
     @property
+    def upstream_models_url(self) -> str:
+        return f"{self.upstream_base_url.rstrip('/')}/models"
+
+    @property
     def language_map(self) -> dict[str, str]:
         try:
             parsed = json.loads(self.language_map_json or "{}")
